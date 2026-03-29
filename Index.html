@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Heures Travail</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a22;
+    --surface2: #22222e;
+    --border: #2e2e3e;
+    --accent: #6ee7b7;
+    --accent2: #818cf8;
+    --accent3: #fb923c;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --danger: #f87171;
+    --tab-h: 52px;
+    --safe-top: env(safe-area-inset-top, 44px);
+    --safe-bot: env(safe-area-inset-bottom, 20px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100dvh;
+    overflow: hidden;
+    font-size: 15px;
+  }
+
+  /* ─── TABS ─── */
+  .tabs {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 100;
+    padding-top: var(--safe-top);
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .tabs-inner {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    height: var(--tab-h);
+  }
+  .tab-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; background: none; border: none; color: var(--muted);
+    font-family: 'DM Sans', sans-serif; font-size: 10px; font-weight: 500;
+    letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; transition: color 0.2s; padding: 6px 4px;
+  }
+  .tab-btn.active { color: var(--accent); }
+  .tab-btn svg { width: 18px; height: 18px; }
+  .tab-indicator {
+    height: 2px; background: var(--accent);
+    transition: transform 0.25s cubic-bezier(.4,0,.2,1);
+    border-radius: 2px; position: absolute; bottom: 0; left: 0; width: 25%;
+  }
+
+  /* ─── PAGES ─── */
+  .page {
+    display: none; position: fixed;
+    top: calc(var(--safe-top) + var(--tab-h));
+    left: 0; right: 0; bottom: 0;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 12px 12px calc(var(--safe-bot) + 16px);
+  }
+  .page.active { display: block; }
+
+  /* ─── WEEK NAV BAR ─── */
+  .week-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border-radius: 12px; padding: 8px 6px; margin-bottom: 10px;
+  }
+  .week-nav-btn {
+    background: none; border: none; color: var(--accent); font-size: 24px;
+    cursor: pointer; padding: 2px 10px; line-height: 1;
+  }
+  .week-nav-center { text-align: center; flex: 1; }
+  .week-nav-center h2 { font-size: 13px; font-weight: 600; text-transform: capitalize; }
+  .week-nav-center small { font-size: 10px; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+  /* ─── WEEK TOTALS ─── */
+  .week-summary {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px; margin-bottom: 10px;
+  }
+  .wscard {
+    background: var(--surface); border-radius: 10px; padding: 10px 6px; text-align: center;
+    border: 1px solid var(--border);
+  }
+  .wscard-label { font-size: 9px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; display: block; margin-bottom: 3px; }
+  .wscard-val { font-family: 'DM Mono', monospace; font-size: 17px; font-weight: 500; display: block; }
+  .wscard-val.green { color: var(--accent); }
+  .wscard-val.purple { color: var(--accent2); }
+  .wscard-val.orange { color: var(--accent3); }
+
+  /* ─── DAY CARDS ─── */
+  .day-card {
+    background: var(--surface); border-radius: 12px; margin-bottom: 8px;
+    border: 1px solid var(--border); overflow: hidden;
+    transition: opacity .2s;
+  }
+  .day-card.dimmed { opacity: 0.4; }
+
+  .day-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .day-name-big { font-size: 14px; font-weight: 600; }
+  .day-date-small { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 1px; }
+  .day-result-hours { font-family: 'DM Mono', monospace; font-size: 18px; color: var(--accent); font-weight: 500; text-align: right; }
+  .day-result-pause { font-size: 10px; color: var(--accent3); text-align: right; margin-top: 2px; }
+
+  .day-body { padding: 10px 14px; }
+
+  .time-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;
+  }
+  .time-field label {
+    display: block; font-size: 10px; color: var(--muted); letter-spacing: .05em;
+    text-transform: uppercase; margin-bottom: 5px;
+  }
+  .time-field input[type=time] {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-family: 'DM Mono', monospace;
+    font-size: 18px; text-align: center; padding: 9px 4px;
+    outline: none; appearance: none; -webkit-appearance: none;
+  }
+  .time-field input[type=time]:focus { border-color: var(--accent2); }
+
+  .prev-field label {
+    display: block; font-size: 10px; color: var(--accent2); letter-spacing: .05em;
+    text-transform: uppercase; margin-bottom: 5px;
+  }
+  .prev-field input[type=time] {
+    width: 100%; background: var(--surface2); border: 1px solid rgba(129,140,248,.35);
+    border-radius: 8px; color: var(--accent2); font-family: 'DM Mono', monospace;
+    font-size: 18px; text-align: center; padding: 9px 4px;
+    outline: none; appearance: none; -webkit-appearance: none;
+  }
+  .prev-field input[type=time]:focus { border-color: var(--accent2); }
+
+  .pause-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(251,146,60,.12); border: 1px solid rgba(251,146,60,.25);
+    border-radius: 6px; padding: 4px 10px; font-size: 11px; color: var(--accent3);
+    font-family: 'DM Mono', monospace; margin-top: 7px;
+  }
+
+  /* ─── VACATION ─── */
+  .vac-overlay {
+    background: rgba(251,146,60,.07); border: 1px solid rgba(251,146,60,.2);
+    border-radius: 12px; padding: 24px 16px; text-align: center; margin-bottom: 8px;
+  }
+  .vac-overlay-title { font-size: 28px; margin-bottom: 8px; }
+  .vac-overlay-sub { font-size: 14px; color: var(--muted); }
+
+  /* ─── MONTH PAGE ─── */
+  .month-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px;
+  }
+  .month-bar h2 { font-size: 15px; font-weight: 600; text-transform: capitalize; }
+  .month-nav { background: none; border: none; color: var(--accent); font-size: 22px; cursor: pointer; padding: 2px 8px; }
+
+  .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .summary-card {
+    background: var(--surface2); border-radius: 12px; padding: 14px;
+    border: 1px solid var(--border); text-align: center;
+  }
+  .summary-card.full { grid-column: 1 / -1; }
+  .summary-val { font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500; display: block; margin-top: 4px; }
+  .summary-val.green { color: var(--accent); }
+  .summary-val.purple { color: var(--accent2); }
+  .summary-val.orange { color: var(--accent3); }
+  .summary-val.diff-pos { color: var(--accent); }
+  .summary-val.diff-neg { color: var(--danger); }
+  .summary-sub { font-size: 10px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+
+  .week-chip-row {
+    background: var(--surface); border-radius: 10px; padding: 11px 14px;
+    margin-bottom: 6px; border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+  }
+  .week-chip-left { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .week-chip-right { display: flex; gap: 10px; align-items: center; }
+  .chip-mini { font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500; }
+  .chip-mini.green { color: var(--accent); }
+  .chip-mini.purple { color: var(--accent2); }
+  .chip-mini.orange { color: var(--accent3); }
+
+  /* ─── HISTORY ─── */
+  .history-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface2); border-radius: 10px; padding: 12px 14px;
+    margin-bottom: 8px; border: 1px solid var(--border); cursor: pointer;
+  }
+  .history-month { font-size: 14px; font-weight: 500; text-transform: capitalize; }
+  .history-hours { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .history-earn { font-family: 'DM Mono', monospace; font-size: 15px; color: var(--accent3); }
+  .empty-state { text-align: center; color: var(--muted); font-size: 13px; padding: 40px 20px; }
+
+  /* ─── SETTINGS ─── */
+  .settings-section { margin-bottom: 20px; }
+  .settings-title { font-size: 11px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 8px; padding-left: 4px; }
+  .settings-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border-radius: 10px; padding: 12px 14px;
+    margin-bottom: 6px; border: 1px solid var(--border);
+  }
+  .settings-label { font-size: 14px; }
+  .settings-input {
+    background: none; border: none; color: var(--accent3);
+    font-family: 'DM Mono', monospace; font-size: 16px;
+    text-align: right; width: 90px; outline: none; appearance: none;
+  }
+
+  /* ─── MODAL ─── */
+  .modal-bg {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.65); z-index: 200;
+    backdrop-filter: blur(4px); align-items: flex-end; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 20px 20px 0 0;
+    padding: 22px 20px calc(var(--safe-bot) + 20px);
+    width: 100%; max-width: 430px; border-top: 1px solid var(--border);
+  }
+  .modal h3 { font-size: 17px; font-weight: 600; margin-bottom: 16px; }
+  .modal-input {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text); font-family: 'DM Mono', monospace;
+    font-size: 20px; text-align: center; padding: 12px; outline: none; appearance: none; margin-bottom: 14px;
+  }
+  .modal-input:focus { border-color: var(--accent); }
+  .modal-btns { display: flex; gap: 8px; }
+  .btn { flex: 1; padding: 13px; border-radius: 12px; border: none; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-primary { background: var(--accent); color: #0f0f13; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: rgba(248,113,113,.15); color: var(--danger); border: 1px solid rgba(248,113,113,.2); }
+
+  ::-webkit-scrollbar { display: none; }
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+</style>
+</head>
+<body>
+
+<!-- TABS -->
+<nav class="tabs">
+  <div class="tabs-inner">
+    <button class="tab-btn active" onclick="showTab(0)" id="tab0">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      Semaine
+    </button>
+    <button class="tab-btn" onclick="showTab(1)" id="tab1">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-6"/></svg>
+      Mois
+    </button>
+    <button class="tab-btn" onclick="showTab(2)" id="tab2">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
+      Historique
+    </button>
+    <button class="tab-btn" onclick="showTab(3)" id="tab3">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+      Réglages
+    </button>
+  </div>
+  <div class="tab-indicator" id="tabIndicator"></div>
+</nav>
+
+<!-- ══ PAGE SEMAINE ══ -->
+<div class="page active" id="page0">
+  <div class="week-nav">
+    <button class="week-nav-btn" onclick="changeWeek(-1)">‹</button>
+    <div class="week-nav-center">
+      <h2 id="weekLabel">—</h2>
+      <small id="weekRange">—</small>
+    </div>
+    <button class="week-nav-btn" onclick="changeWeek(1)">›</button>
+  </div>
+
+  <div class="week-summary">
+    <div class="wscard">
+      <span class="wscard-label">Prévu</span>
+      <span class="wscard-val purple" id="ws-prev">0h</span>
+    </div>
+    <div class="wscard">
+      <span class="wscard-label">Réel</span>
+      <span class="wscard-val green" id="ws-real">0h</span>
+    </div>
+    <div class="wscard">
+      <span class="wscard-label">Gains</span>
+      <span class="wscard-val orange" id="ws-earn">—</span>
+    </div>
+  </div>
+
+  <div id="weekDaysContainer"></div>
+
+  <div style="text-align:center; margin-top:4px; padding-bottom:4px;">
+    <button id="vacBtnMain" onclick="openVacModal()"
+      style="background:none; border:1px solid var(--border); border-radius:10px; color:var(--muted); font-size:12px; padding:9px 20px; cursor:pointer; width:100%;">
+      🏖️ Semaine vacances
+    </button>
+  </div>
+</div>
+
+<!-- ══ PAGE MOIS ══ -->
+<div class="page" id="page1">
+  <div class="month-bar">
+    <button class="month-nav" onclick="changeMonth(-1)">‹</button>
+    <h2 id="monthLabel">—</h2>
+    <button class="month-nav" onclick="changeMonth(1)">›</button>
+  </div>
+  <div class="summary-grid">
+    <div class="summary-card">
+      <span class="summary-sub">Heures prévu</span>
+      <span class="summary-val purple" id="m-prev">0h</span>
+    </div>
+    <div class="summary-card">
+      <span class="summary-sub">Heures réelles</span>
+      <span class="summary-val green" id="m-real">0h</span>
+    </div>
+    <div class="summary-card">
+      <span class="summary-sub">Écart</span>
+      <span class="summary-val" id="m-diff">0h</span>
+    </div>
+    <div class="summary-card">
+      <span class="summary-sub">Taux / heure</span>
+      <span class="summary-val orange" id="m-rate">—</span>
+    </div>
+    <div class="summary-card full">
+      <span class="summary-sub">💰 Gains réels</span>
+      <span class="summary-val orange" id="m-earn">—</span>
+    </div>
+    <div class="summary-card full">
+      <span class="summary-sub">📋 Gains prévisionnels</span>
+      <span class="summary-val purple" id="m-earn-prev">—</span>
+    </div>
+  </div>
+  <div id="monthWeekBreakdown"></div>
+</div>
+
+<!-- ══ PAGE HISTORIQUE ══ -->
+<div class="page" id="page2">
+  <div id="historyContainer">
+    <div class="empty-state">Aucun historique.<br>Vos mois sauvegardés apparaîtront ici.</div>
+  </div>
+</div>
+
+<!-- ══ PAGE RÉGLAGES ══ -->
+<div class="page" id="page3">
+  <div class="settings-section">
+    <div class="settings-title">Tarification</div>
+    <div class="settings-row">
+      <span class="settings-label">Taux horaire (€/h)</span>
+      <input class="settings-input" id="set-rate" type="number" step="0.5" min="0" placeholder="0.00"
+        oninput="saveSetting('rate',this.value);refreshAll()">
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">Heures vacances / sem</span>
+      <input class="settings-input" id="set-vacH" type="number" step="0.5" min="0" placeholder="35"
+        oninput="saveSetting('vacH',this.value);refreshAll()">
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <div class="settings-title">Pauses automatiques</div>
+    <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:6px;">
+      <span style="font-size:13px;line-height:2;color:var(--muted);">
+        &lt; 5h de travail brut → <b style="color:var(--text)">pas de pause</b><br>
+        ≥ 5h → <b style="color:var(--accent3)">15 min</b> de pause<br>
+        ≥ 7h → <b style="color:var(--accent3)">30 min</b> de pause<br>
+        ≥ 9h → <b style="color:var(--accent3)">1h</b> de pause
+      </span>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <div class="settings-title">Données</div>
+    <div class="settings-row">
+      <span class="settings-label" style="color:var(--danger)">Réinitialiser la semaine</span>
+      <button class="btn btn-danger" style="flex:none;padding:7px 16px;font-size:12px;" onclick="resetCurrentWeek()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL VACANCES -->
+<div class="modal-bg" id="vacModal">
+  <div class="modal">
+    <h3>🏖️ Semaine de vacances</h3>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">Heures de référence comptées pour cette semaine.</p>
+    <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:6px;">Nombre d'heures</label>
+    <input class="modal-input" id="vacHoursInput" type="number" step="0.5" min="0" placeholder="35">
+    <div class="modal-btns">
+      <button class="btn btn-secondary" onclick="closeVacModal()">Annuler</button>
+      <button class="btn btn-danger" onclick="removeVacation()" id="vacRemoveBtn" style="display:none">Retirer</button>
+      <button class="btn btn-primary" onclick="saveVacation()">Confirmer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════
+const today = new Date();
+let currentWeekStart = getMondayOf(today);
+let currentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+let activeTab = 0;
+
+const DAYS_FR  = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+
+// ════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════
+function getMondayOf(d) {
+  const r = new Date(d);
+  const dow = (r.getDay()+6)%7;
+  r.setDate(r.getDate()-dow);
+  r.setHours(0,0,0,0);
+  return r;
+}
+function fmtDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function fmtHours(h) {
+  if (!h || isNaN(h) || h===0) return '0h';
+  const hh = Math.floor(h);
+  const mm = Math.round((h-hh)*60);
+  return mm>0 ? `${hh}h${String(mm).padStart(2,'0')}` : `${hh}h`;
+}
+function fmtShort(d) {
+  return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
+}
+
+// Pause rule → returns pause duration in hours
+function calcPause(brut) {
+  if (brut >= 9) return 1;
+  if (brut >= 7) return 0.5;
+  if (brut >= 5) return 0.25;
+  return 0;
+}
+function pauseLabel(brut) {
+  const p = calcPause(brut);
+  if (p === 1)    return '1h de pause';
+  if (p === 0.5)  return '30 min de pause';
+  if (p === 0.25) return '15 min de pause';
+  return null;
+}
+
+// Returns {brut, pause, net} or null
+function computeNet(startStr, endStr) {
+  if (!startStr || !endStr) return null;
+  const [sh,sm] = startStr.split(':').map(Number);
+  const [eh,em] = endStr.split(':').map(Number);
+  const brut = (eh*60+em - sh*60-sm) / 60;
+  if (brut <= 0) return null;
+  const pause = calcPause(brut);
+  return { brut, pause, net: Math.max(0, brut - pause) };
+}
+
+// ════════════════════════════════════════
+//  STORAGE
+// ════════════════════════════════════════
+function storeKey(year, month) {
+  return `htw_${year}_${String(month+1).padStart(2,'0')}`;
+}
+function loadMonth(year, month) {
+  try { return JSON.parse(localStorage.getItem(storeKey(year,month))) || {}; } catch { return {}; }
+}
+function saveMonthData(year, month, data) {
+  localStorage.setItem(storeKey(year,month), JSON.stringify(data));
+}
+function getSettings() {
+  try { return JSON.parse(localStorage.getItem('htw_settings')) || {}; } catch { return {}; }
+}
+function saveSetting(key, val) {
+  const s = getSettings(); s[key] = val;
+  localStorage.setItem('htw_settings', JSON.stringify(s));
+}
+
+// Field accessors that handle month boundary correctly
+function loadDayField(dateStr, field) {
+  const d = new Date(dateStr);
+  const data = loadMonth(d.getFullYear(), d.getMonth());
+  return data[dateStr+'_'+field] || '';
+}
+function setDayField(dateStr, field, val) {
+  const d = new Date(dateStr);
+  const data = loadMonth(d.getFullYear(), d.getMonth());
+  if (val !== null && val !== '') data[dateStr+'_'+field] = val;
+  else delete data[dateStr+'_'+field];
+  saveMonthData(d.getFullYear(), d.getMonth(), data);
+}
+
+// ════════════════════════════════════════
+//  TABS
+// ════════════════════════════════════════
+function showTab(i) {
+  document.querySelectorAll('.tab-btn').forEach((b,j)=>b.classList.toggle('active',i===j));
+  document.querySelectorAll('.page').forEach((p,j)=>p.classList.toggle('active',i===j));
+  document.getElementById('tabIndicator').style.transform = `translateX(${i*100}%)`;
+  activeTab = i;
+  if (i===0) renderWeekPage();
+  if (i===1) renderMonthPage();
+  if (i===2) renderHistory();
+  if (i===3) loadSettingsPage();
+}
+function refreshAll() {
+  if (activeTab===0) renderWeekPage();
+  if (activeTab===1) renderMonthPage();
+}
+
+// ════════════════════════════════════════
+//  WEEK PAGE
+// ════════════════════════════════════════
+function changeWeek(dir) {
+  currentWeekStart = new Date(currentWeekStart);
+  currentWeekStart.setDate(currentWeekStart.getDate() + dir*7);
+  renderWeekPage();
+}
+
+function getWeekDays() {
+  return Array.from({length:7}, (_,i) => {
+    const d = new Date(currentWeekStart);
+    d.setDate(d.getDate()+i);
+    return d;
+  });
+}
+
+function renderWeekPage() {
+  const days = getWeekDays();
+  const settings = getSettings();
+  const rate = parseFloat(settings.rate||0);
+
+  // Header
+  const m = currentWeekStart.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  document.getElementById('weekLabel').textContent = m.charAt(0).toUpperCase()+m.slice(1);
+  document.getElementById('weekRange').textContent =
+    `${fmtShort(currentWeekStart)} – ${fmtShort(days[6])}`;
+
+  // Vacation check (stored in Monday's month)
+  const weekKey = `w_${fmtDate(currentWeekStart)}`;
+  const monData = loadMonth(currentWeekStart.getFullYear(), currentWeekStart.getMonth());
+  const isVac = monData[weekKey+'_vac'] === true;
+  const vacH  = parseFloat(monData[weekKey+'_vacH'] || settings.vacH || 35);
+
+  document.getElementById('vacBtnMain').textContent =
+    isVac ? '✏️ Modifier / retirer vacances' : '🏖️ Semaine vacances';
+
+  const container = document.getElementById('weekDaysContainer');
+  container.innerHTML = '';
+
+  let totalPrev = 0, totalReal = 0;
+
+  if (isVac) {
+    totalPrev = vacH; totalReal = vacH;
+    const ov = document.createElement('div');
+    ov.className = 'vac-overlay';
+    ov.innerHTML = `<div class="vac-overlay-title">🏖️</div>
+      <div style="font-size:16px;font-weight:600;margin-bottom:6px;">Semaine de vacances</div>
+      <div class="vac-overlay-sub">${fmtHours(vacH)} comptabilisées</div>`;
+    container.appendChild(ov);
+  } else {
+    days.forEach((day, di) => {
+      const dk = fmtDate(day);
+      const startVal = loadDayField(dk,'s');
+      const endVal   = loadDayField(dk,'e');
+      const prevVal  = loadDayField(dk,'p');
+      const c = computeNet(startVal, endVal);
+      const netH  = c ? c.net  : 0;
+      const brutH = c ? c.brut : 0;
+      const pl = c ? pauseLabel(brutH) : null;
+
+      const prevStart = loadDayField(dk,'ps');
+      const prevEnd   = loadDayField(dk,'pe');
+      const cp = computeNet(prevStart, prevEnd);
+      const prevH = cp ? cp.net : parseFloat(prevVal||0);
+
+      totalPrev += prevH;
+      totalReal += netH;
+
+      const isWeekend = di >= 5;
+      const hasData = startVal || endVal;
+      const card = document.createElement('div');
+      card.className = 'day-card' + (isWeekend && !hasData ? ' dimmed' : '');
+
+      card.innerHTML = `
+        <div class="day-header">
+          <div>
+            <div class="day-name-big">${DAYS_FR[di]}</div>
+            <div class="day-date-small">${fmtShort(day)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-family:'DM Mono',monospace;font-size:13px;color:var(--accent2);">${prevH>0?fmtHours(prevH)+' prévu':'—'}</div>
+            <div class="day-result-hours">${netH>0 ? fmtHours(netH) : '—'}</div>
+            ${pl ? `<div class="day-result-pause">⏸ ${pl}</div>` : ''}
+          </div>
+        </div>
+        <div class="day-body">
+          <div class="time-grid" style="margin-bottom:8px;">
+            <div class="time-field">
+              <label>🕗 Début réel</label>
+              <input type="time" value="${startVal}"
+                onchange="onTimeChange('${dk}','s',this.value)">
+            </div>
+            <div class="time-field">
+              <label>🕕 Fin réelle</label>
+              <input type="time" value="${endVal}"
+                onchange="onTimeChange('${dk}','e',this.value)">
+            </div>
+          </div>
+          <div class="time-grid">
+            <div class="prev-field">
+              <label>📋 Début prévu</label>
+              <input type="time" value="${loadDayField(dk,'ps')}"
+                onchange="onPrevTimeChange('${dk}','ps',this.value)">
+            </div>
+            <div class="prev-field">
+              <label>📋 Fin prévue</label>
+              <input type="time" value="${loadDayField(dk,'pe')}"
+                onchange="onPrevTimeChange('${dk}','pe',this.value)">
+            </div>
+          </div>
+          ${pl ? `<div class="pause-badge">⏸ ${pl} déduite (réel)</div>` : ''}
+          ${cp && pauseLabel(cp.brut) && pauseLabel(cp.brut)!==pl ? `<div class="pause-badge" style="background:rgba(129,140,248,.1);border-color:rgba(129,140,248,.25);color:var(--accent2);margin-top:4px;">⏸ ${pauseLabel(cp.brut)} déduite (prévu)</div>` : (cp && pauseLabel(cp.brut) && !pl ? `<div class="pause-badge" style="background:rgba(129,140,248,.1);border-color:rgba(129,140,248,.25);color:var(--accent2);margin-top:4px;">⏸ ${pauseLabel(cp.brut)} déduite (prévu)</div>` : '')}
+        </div>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  // Update totals
+  document.getElementById('ws-prev').textContent = fmtHours(totalPrev);
+  document.getElementById('ws-real').textContent = fmtHours(totalReal);
+  document.getElementById('ws-earn').textContent =
+    rate>0 ? `${(totalReal*rate).toFixed(0)} €` : '—';
+}
+
+function onTimeChange(dk, field, val) {
+  setDayField(dk, field, val);
+  renderWeekPage();
+}
+function onPrevTimeChange(dk, field, val) {
+  setDayField(dk, field, val);
+  renderWeekPage();
+}
+
+// ════════════════════════════════════════
+//  VACATION MODAL
+// ════════════════════════════════════════
+function openVacModal() {
+  const weekKey = `w_${fmtDate(currentWeekStart)}`;
+  const data = loadMonth(currentWeekStart.getFullYear(), currentWeekStart.getMonth());
+  const isVac = data[weekKey+'_vac'] === true;
+  const settings = getSettings();
+  document.getElementById('vacHoursInput').value = data[weekKey+'_vacH'] || settings.vacH || 35;
+  document.getElementById('vacRemoveBtn').style.display = isVac ? 'block' : 'none';
+  document.getElementById('vacModal').classList.add('open');
+}
+function closeVacModal() { document.getElementById('vacModal').classList.remove('open'); }
+function saveVacation() {
+  const h = parseFloat(document.getElementById('vacHoursInput').value);
+  const weekKey = `w_${fmtDate(currentWeekStart)}`;
+  const data = loadMonth(currentWeekStart.getFullYear(), currentWeekStart.getMonth());
+  data[weekKey+'_vac'] = true;
+  data[weekKey+'_vacH'] = isNaN(h) ? 35 : h;
+  saveMonthData(currentWeekStart.getFullYear(), currentWeekStart.getMonth(), data);
+  closeVacModal(); renderWeekPage();
+}
+function removeVacation() {
+  const weekKey = `w_${fmtDate(currentWeekStart)}`;
+  const data = loadMonth(currentWeekStart.getFullYear(), currentWeekStart.getMonth());
+  delete data[weekKey+'_vac']; delete data[weekKey+'_vacH'];
+  saveMonthData(currentWeekStart.getFullYear(), currentWeekStart.getMonth(), data);
+  closeVacModal(); renderWeekPage();
+}
+
+// ════════════════════════════════════════
+//  MONTH TOTALS
+// ════════════════════════════════════════
+function getWeeksInMonth(year, month) {
+  const weeks = [];
+  const d = new Date(year, month, 1);
+  const dow = (d.getDay()+6)%7;
+  d.setDate(d.getDate()-dow);
+  while (true) {
+    const ws = new Date(d);
+    const we = new Date(d); we.setDate(d.getDate()+6);
+    if (ws.getMonth()>month && ws.getFullYear()>=year) break;
+    if (we.getMonth()<month && we.getFullYear()<=year) { d.setDate(d.getDate()+7); continue; }
+    weeks.push({
+      start: ws, end: we,
+      days: Array.from({length:7},(_,i)=>{ const dd=new Date(d); dd.setDate(d.getDate()+i); return dd; })
+    });
+    d.setDate(d.getDate()+7);
+    if (d.getMonth()>month && d.getFullYear()>=year) break;
+  }
+  return weeks;
+}
+
+function calcMonthTotals(year, month) {
+  const settings = getSettings();
+  let prev=0, real=0;
+  getWeeksInMonth(year,month).forEach(week => {
+    const wk = `w_${fmtDate(week.start)}`;
+    const wd = loadMonth(week.start.getFullYear(), week.start.getMonth());
+    if (wd[wk+'_vac']===true) {
+      const vacH = parseFloat(wd[wk+'_vacH'] || settings.vacH || 35);
+      prev+=vacH; real+=vacH; return;
+    }
+    week.days.filter(d=>d.getMonth()===month).forEach(day=>{
+      const dk=fmtDate(day);
+      const cp = computeNet(loadDayField(dk,'ps'), loadDayField(dk,'pe'));
+      prev += cp ? cp.net : 0;
+      const c = computeNet(loadDayField(dk,'s'), loadDayField(dk,'e'));
+      real += c ? c.net : 0;
+    });
+  });
+  return {prev, real};
+}
+
+// ════════════════════════════════════════
+//  MONTH PAGE
+// ════════════════════════════════════════
+function changeMonth(dir) {
+  currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth()+dir, 1);
+  renderMonthPage();
+}
+
+function renderMonthPage() {
+  const y=currentMonth.getFullYear(), mo=currentMonth.getMonth();
+  const lbl=new Date(y,mo,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  document.getElementById('monthLabel').textContent=lbl.charAt(0).toUpperCase()+lbl.slice(1);
+  const settings=getSettings();
+  const rate=parseFloat(settings.rate||0);
+  const {prev,real}=calcMonthTotals(y,mo);
+  const diff=real-prev;
+
+  document.getElementById('m-prev').textContent=fmtHours(prev);
+  document.getElementById('m-real').textContent=fmtHours(real);
+  const de=document.getElementById('m-diff');
+  de.textContent=(diff>=0?'+':'')+fmtHours(Math.abs(diff));
+  de.className='summary-val '+(diff>=0?'diff-pos':'diff-neg');
+  document.getElementById('m-rate').textContent=rate>0?`${rate} €/h`:'—';
+  document.getElementById('m-earn').textContent=rate>0?`${(real*rate).toFixed(2)} €`:'—';
+  document.getElementById('m-earn-prev').textContent=rate>0?`${(prev*rate).toFixed(2)} €`:'—';
+
+  const bk=document.getElementById('monthWeekBreakdown');
+  bk.innerHTML='';
+  const settings2=getSettings();
+  getWeeksInMonth(y,mo).forEach(week=>{
+    const wk=`w_${fmtDate(week.start)}`;
+    const wd=loadMonth(week.start.getFullYear(),week.start.getMonth());
+    const isVac=wd[wk+'_vac']===true;
+    const vacH=parseFloat(wd[wk+'_vacH']||settings2.vacH||35);
+    let wp=0,wr=0;
+    if (isVac) { wp=vacH; wr=vacH; }
+    else {
+      week.days.filter(d=>d.getMonth()===mo).forEach(day=>{
+        const dk=fmtDate(day);
+        const cp=computeNet(loadDayField(dk,'ps'),loadDayField(dk,'pe'));
+        wp+=cp?cp.net:0;
+        const c=computeNet(loadDayField(dk,'s'),loadDayField(dk,'e'));
+        wr+=c?c.net:0;
+      });
+    }
+    const row=document.createElement('div');
+    row.className='week-chip-row';
+    row.onclick=()=>{ currentWeekStart=getMondayOf(week.start); showTab(0); };
+    row.innerHTML=`
+      <span class="week-chip-left">${fmtShort(week.start)} – ${fmtShort(week.end)}${isVac?' 🏖️':''}</span>
+      <div class="week-chip-right">
+        <span class="chip-mini purple">${fmtHours(wp)}</span>
+        <span class="chip-mini green">${fmtHours(wr)}</span>
+        ${rate>0?`<span class="chip-mini orange">${(wr*rate).toFixed(0)} €</span>`:''}
+      </div>
+    `;
+    bk.appendChild(row);
+  });
+}
+
+// ════════════════════════════════════════
+//  HISTORY
+// ════════════════════════════════════════
+function renderHistory() {
+  const c=document.getElementById('historyContainer');
+  c.innerHTML='';
+  const keys=Object.keys(localStorage)
+    .filter(k=>k.startsWith('htw_')&&k!=='htw_settings')
+    .sort().reverse();
+  if (!keys.length) {
+    c.innerHTML='<div class="empty-state">Aucun historique.<br>Vos mois sauvegardés apparaîtront ici.</div>';
+    return;
+  }
+  const settings=getSettings();
+  const rate=parseFloat(settings.rate||0);
+  const seen=new Set();
+  keys.forEach(k=>{
+    const match=k.match(/htw_(\d+)_(\d+)/);
+    if (!match) return;
+    const mk=`${match[1]}_${match[2]}`;
+    if (seen.has(mk)) return;
+    seen.add(mk);
+    const year=+match[1], month=+match[2]-1;
+    const {prev,real}=calcMonthTotals(year,month);
+    if (prev===0&&real===0) return;
+    const earn=rate>0?(real*rate).toFixed(2)+' €':'—';
+    const row=document.createElement('div');
+    row.className='history-row';
+    const lbl=new Date(year,month,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+    row.innerHTML=`
+      <div>
+        <div class="history-month">${lbl.charAt(0).toUpperCase()+lbl.slice(1)}</div>
+        <div class="history-hours">Prévu: ${fmtHours(prev)} · Réel: ${fmtHours(real)}</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="history-earn">${earn}</div>
+        <div style="font-size:14px;color:var(--muted);">›</div>
+      </div>
+    `;
+    row.onclick=()=>{ currentMonth=new Date(year,month,1); showTab(1); };
+    c.appendChild(row);
+  });
+}
+
+// ════════════════════════════════════════
+//  SETTINGS
+// ════════════════════════════════════════
+function loadSettingsPage() {
+  const s=getSettings();
+  document.getElementById('set-rate').value=s.rate||'';
+  document.getElementById('set-vacH').value=s.vacH||'';
+}
+function resetCurrentWeek() {
+  if (!confirm('Réinitialiser les données de cette semaine ?')) return;
+  getWeekDays().forEach(day=>{
+    const dk=fmtDate(day);
+    const d=new Date(dk);
+    const data=loadMonth(d.getFullYear(),d.getMonth());
+    ['_s','_e','_p'].forEach(f=>delete data[dk+f]);
+    saveMonthData(d.getFullYear(),d.getMonth(),data);
+  });
+  renderWeekPage();
+}
+
+// ════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════
+document.getElementById('tabIndicator').style.width='25%';
+renderWeekPage();
+</script>
+</body>
+</html>
